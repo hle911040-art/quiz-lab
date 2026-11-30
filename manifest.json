@@ -1,7 +1,7 @@
 {
   "name": "Quiz Lab - Nền tảng Giải đố & Mini Games",
   "short_name": "Quiz Lab",
-  "description": "Trò chơi giải đố 7 chủ đề, 4 mini game tương tác, XP chung, lịch sử 20 lượt và tùy chỉnh giao diện.",
+  "description": "Trò chơi giải đố 7 chủ đề, 4 mini game tương tác, XP chung, lịch sử 20 lượt, tùy chỉnh giao diện và Leaderboard trực tuyến.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
