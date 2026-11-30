@@ -1030,7 +1030,7 @@
 
     function sanitizeNickname(rawName) {
       const cleaned = String(rawName || "")
-        .replace(/[ -]/g, "")
+        .replace(/[�-]/g, "")
         .trim()
         .replace(/\s+/g, " ");
       if (cleaned.length < 2) return "";
