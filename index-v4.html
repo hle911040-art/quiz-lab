@@ -1,0 +1,2576 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Quiz Lab" />
+  <link rel="manifest" href="./manifest.json" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Cpath d='M20 18h24v6l-7 8 9 14c2 3-1 7-4 7H22c-3 0-6-4-4-7l9-14-7-8v-6z' fill='%23ffffff'/%3E%3C/svg%3E"
+  />
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%232563eb'/%3E%3Cpath d='M58 52h76v18l-22 24 28 42c6 9-1 22-12 22H64c-11 0-18-13-12-22l28-42-22-24V52z' fill='%23ffffff'/%3E%3C/svg%3E"
+  />
+  <title>Quiz Lab — Giải đố &amp; Mini Games PWA</title>
+  <script>
+    (function () {
+      const ACCENTS = {
+        blue: { hex: "#2563eb", dark: "#1d4ed8", rgb: "37, 99, 235" },
+        purple: { hex: "#7c3aed", dark: "#6d28d9", rgb: "124, 58, 237" },
+        pink: { hex: "#db2777", dark: "#be185d", rgb: "219, 39, 119" },
+        green: { hex: "#16a34a", dark: "#15803d", rgb: "22, 163, 74" },
+        orange: { hex: "#ea580c", dark: "#c2410c", rgb: "234, 88, 12" },
+        red: { hex: "#dc2626", dark: "#b91c1c", rgb: "220, 38, 38" }
+      };
+
+      let themeMode = "system";
+      let accentKey = "blue";
+
+      try {
+        const raw = window.localStorage.getItem("quiz_lab_pwa_state_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.settings) {
+            if (["light", "dark", "system"].includes(parsed.settings.themeMode)) {
+              themeMode = parsed.settings.themeMode;
+            }
+            if (ACCENTS[parsed.settings.accentColor]) {
+              accentKey = parsed.settings.accentColor;
+            }
+          }
+        }
+      } catch (_) {}
+
+      const prefersDark =
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const effectiveTheme =
+        themeMode === "system" ? (prefersDark ? "dark" : "light") : themeMode;
+      const accent = ACCENTS[accentKey] || ACCENTS.blue;
+
+      const root = document.documentElement;
+      root.dataset.theme = effectiveTheme;
+      root.dataset.themeMode = themeMode;
+      root.classList.toggle("theme-dark", effectiveTheme === "dark");
+      root.classList.toggle("theme-light", effectiveTheme === "light");
+      root.style.setProperty("--accent", accent.hex);
+      root.style.setProperty("--accent-dark", accent.dark);
+      root.style.setProperty("--accent-rgb", accent.rgb);
+
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute("content", effectiveTheme === "dark" ? "#0f172a" : accent.hex);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --accent-rgb: 37, 99, 235;
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #eff6ff;
+      --bg-muted: #f8fafc;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border-color: #e2e8f0;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    }
+
+    html.theme-dark {
+      --bg-page: #0b1120;
+      --bg-card: #111827;
+      --bg-subtle: rgba(var(--accent-rgb), 0.16);
+      --bg-muted: #1e293b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-color: #273549;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      min-height: 100dvh;
+    }
+
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      background: var(--bg-card);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      min-height: 40px;
+      min-width: 40px;
+      padding: 0 11px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-muted);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .icon-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .main-content {
+      flex: 1;
+      padding: 16px 16px 88px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 20px 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+
+    .hero-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      margin-bottom: 8px;
+    }
+
+    .hero-title {
+      margin: 0 0 6px;
+      font-size: 20px;
+      line-height: 1.25;
+    }
+
+    .hero-desc {
+      margin: 0 0 14px;
+      font-size: 13px;
+      opacity: 0.94;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      padding: 11px 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      opacity: 0.85;
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .stat-note {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-top: 2px;
+    }
+
+    .card {
+      background: var(--bg-muted);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .segmented-two {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .seg-btn {
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .list-grid {
+      display: grid;
+      gap: 10px;
+    }
+
+    .tile-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 14px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .tile-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 2px;
+    }
+
+    .tile-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge.warn {
+      background: rgba(217, 119, 6, 0.14);
+      color: var(--warning);
+    }
+
+    .badge.ok {
+      background: rgba(22, 163, 74, 0.14);
+      color: var(--success);
+    }
+
+    .progress-wrap {
+      margin-bottom: 14px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .progress-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--bg-muted);
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      min-height: 50px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .option-btn.correct {
+      background: rgba(22, 163, 74, 0.14);
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    .option-btn.wrong {
+      background: rgba(220, 38, 38, 0.14);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .explain-box {
+      margin-top: 12px;
+      padding: 13px;
+      border-radius: 14px;
+      background: var(--bg-subtle);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      font-size: 13px;
+    }
+
+    .error-box {
+      margin-top: 10px;
+      padding: 13px;
+      border-radius: 14px;
+      background: rgba(220, 38, 38, 0.1);
+      border: 1px solid rgba(220, 38, 38, 0.32);
+      color: var(--danger);
+      font-size: 13px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      min-height: 46px;
+      border-radius: 14px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .secondary-btn {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .danger-btn {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(220, 38, 38, 0.35);
+      background: rgba(220, 38, 38, 0.12);
+      color: var(--danger);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .swatch-btn {
+      min-height: 44px;
+      border-radius: 12px;
+      border: 2px solid transparent;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .swatch-btn.selected {
+      border-color: var(--text-main);
+      box-shadow: 0 0 0 2px var(--bg-card) inset;
+    }
+
+    .memory-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .memory-card {
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 22px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .memory-card.revealed {
+      background: var(--bg-card);
+      color: var(--text-main);
+    }
+
+    .memory-card.matched {
+      background: rgba(22, 163, 74, 0.16);
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    .letter-pool {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .letter-chip {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .spot-stage {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .spot-box {
+      position: relative;
+      height: 150px;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .spot-target {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      margin-left: -17px;
+      margin-top: -17px;
+      border-radius: 999px;
+      border: 2px dashed var(--accent);
+      background: rgba(var(--accent-rgb), 0.16);
+      cursor: pointer;
+    }
+
+    .spot-target.found {
+      border-style: solid;
+      border-color: var(--success);
+      background: rgba(22, 163, 74, 0.25);
+    }
+
+    .lb-game-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      margin-bottom: 8px;
+    }
+
+    .lb-row.me {
+      background: var(--bg-subtle);
+      border-color: rgba(var(--accent-rgb), 0.45);
+    }
+
+    .lb-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .rank-medal {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      flex-shrink: 0;
+      background: var(--bg-muted);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    .rank-medal.gold {
+      background: linear-gradient(135deg, #facc15, #eab308);
+      color: #1e293b;
+      border-color: #ca8a04;
+    }
+
+    .rank-medal.silver {
+      background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+      color: #0f172a;
+      border-color: #94a3b8;
+    }
+
+    .rank-medal.bronze {
+      background: linear-gradient(135deg, #fdba74, #d97706);
+      color: #1e293b;
+      border-color: #b45309;
+    }
+
+    .input-field {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 14px;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: var(--bg-card);
+      border-top: 1px solid var(--border-color);
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+      z-index: 25;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 6px 2px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+      background: var(--bg-subtle);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 50;
+      max-width: 92vw;
+      text-align: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .history-item {
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-color);
+      margin-bottom: 8px;
+    }
+
+    .row-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M7 4h10v3l-3 3 4 6c1 1.5-.1 3.5-2 3.5H8c-1.9 0-3-2-2-3.5l4-6-3-3V4z" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Quiz Lab</h1>
+          <p class="brand-sub" id="topbarSubtitle">Giải đố &amp; Mini Games PWA</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="btnSoundToggle" type="button" aria-label="Bật hoặc tắt âm thanh">🔊</button>
+        <button class="icon-btn primary" id="btnOpenSettings" type="button">Cài đặt</button>
+      </div>
+    </header>
+
+    <main class="main-content" id="appRoot"></main>
+
+    <nav class="bottom-nav" aria-label="Điều hướng chính">
+      <button class="nav-btn active" data-tab="home" type="button">Trang chủ</button>
+      <button class="nav-btn" data-tab="games" type="button">Mini Games</button>
+      <button class="nav-btn" data-tab="leaderboard" type="button">Bảng xếp hạng</button>
+      <button class="nav-btn" data-tab="history" type="button">Lịch sử</button>
+      <button class="nav-btn" data-tab="settings" type="button">Cài đặt</button>
+    </nav>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "quiz_lab_pwa_state_v1";
+    const LEADERBOARD_CACHE_KEY = "quiz_lab_leaderboard_cache_v1";
+
+    // Optional public Supabase configuration (Anon key only, never service_role key)
+    const SUPABASE_CONFIG = {
+      url: "https://sozvpytlfvzyiqzytyan.supabase.co",
+      anonKey: "sb_publishable_AAMpPJsZlkcNXIxOoquiJA_KHf51hIJ",
+      table: "leaderboard_entries",
+      minSubmitIntervalMs: 15000,
+      maxReasonableScore: 10000
+    };
+
+    const MINI_GAME_META = [
+      { id: "memory", name: "Memory Match", desc: "Lật thẻ ghép 6 cặp biểu tượng giống nhau" },
+      { id: "word", name: "Word Puzzle", desc: "Sắp xếp chữ cái thành từ đúng theo gợi ý" },
+      { id: "spot", name: "Spot the Difference", desc: "Tìm 3 điểm khác biệt giữa hai khung hình" },
+      { id: "puzzle", name: "Mini Puzzle", desc: "Câu đố ngắn rèn quy luật và tư duy logic" }
+    ];
+
+    const ACCENT_OPTIONS = [
+      { key: "blue", label: "Xanh dương", hex: "#2563eb", dark: "#1d4ed8", rgb: "37, 99, 235" },
+      { key: "purple", label: "Tím", hex: "#7c3aed", dark: "#6d28d9", rgb: "124, 58, 237" },
+      { key: "pink", label: "Hồng", hex: "#db2777", dark: "#be185d", rgb: "219, 39, 119" },
+      { key: "green", label: "Xanh lá", hex: "#16a34a", dark: "#15803d", rgb: "22, 163, 74" },
+      { key: "orange", label: "Cam", hex: "#ea580c", dark: "#c2410c", rgb: "234, 88, 12" },
+      { key: "red", label: "Đỏ", hex: "#dc2626", dark: "#b91c1c", rgb: "220, 38, 38" }
+    ];
+
+    const TOPICS = [
+      "Kiến thức tổng hợp",
+      "Khoa học",
+      "Địa lý",
+      "Lịch sử",
+      "Công nghệ",
+      "Thể thao",
+      "Giải trí"
+    ];
+
+    const DIFFICULTY_POINTS = {
+      easy: 10,
+      medium: 15,
+      hard: 20
+    };
+
+    const DIFFICULTY_LABELS = {
+      easy: "Dễ",
+      medium: "Trung bình",
+      hard: "Khó"
+    };
+
+    function buildQuestionBank() {
+      const bank = {};
+      const templates = [
+        {
+          diff: "easy",
+          q: (t) => `[${t} · 01] Thành phần cơ bản nào thường xuất hiện trong các bài toán nền tảng của chủ đề ${t}?`,
+          opts: ["Khái niệm cốt lõi", "Đoán ngẫu nhiên", "Bỏ qua dữ kiện", "Sao chép không kiểm chứng"],
+          ans: 0,
+          exp: "Bắt đầu từ khái niệm cốt lõi giúp xác định đúng hướng giải quyết."
+        },
+        {
+          diff: "easy",
+          q: (t) => `[${t} · 02] Bước đầu tiên nên làm khi gặp một câu hỏi mới thuộc ${t} là gì?`,
+          opts: ["Đọc kỹ đề và yêu cầu", "Chọn đáp án đầu tiên", "Bỏ qua đơn vị", "Đổi sang chủ đề khác"],
+          ans: 0,
+          exp: "Đọc kỹ yêu cầu tránh hiểu nhầm câu hỏi phủ định hoặc điều kiện ràng buộc."
+        },
+        {
+          diff: "easy",
+          q: (t) => `[${t} · 03] Trong ${t}, đặc điểm nào giúp phân biệt thông tin chính xác với tin đồn?`,
+          opts: ["Kiểm chứng từ nguồn đáng tin cậy", "Nghe nhiều người nhắc lại", "Trình bày màu mè", "Đăng vào giờ cao điểm"],
+          ans: 0,
+          exp: "Tính xác thực dựa trên đối chiếu nguồn tin và bằng chứng rõ ràng."
+        },
+        {
+          diff: "easy",
+          q: (t) => `[${t} · 04] Khi ôn tập ${t} mỗi ngày 10 phút, lợi ích lớn nhất là gì?`,
+          opts: ["Duy trì thói quen và ghi nhớ đều", "Không cần hiểu bản chất", "Bỏ qua phần khó", "Tăng tốc độ bấm nhầm"],
+          ans: 0,
+          exp: "Lặp lại ngắt quãng giúp củng cố trí nhớ dài hạn hiệu quả hơn dồn ép."
+        },
+        {
+          diff: "medium",
+          q: (t) => `[${t} · 05] Nếu hai giả thuyết trong ${t} giải thích cùng một hiện tượng, ta nên chọn phương án nào?`,
+          opts: ["Đơn giản hơn và ít giả định thừa", "Dài dòng nhất", "Phức tạp nhất", "Ít kiểm tra nhất"],
+          ans: 0,
+          exp: "Nguyên tắc đơn giản hóa ưu tiên lời giải thích gọn gàng, phù hợp dữ kiện nhất."
+        },
+        {
+          diff: "medium",
+          q: (t) => `[${t} · 06] Khi kết quả phân tích trong ${t} trái ngược kỳ vọng ban đầu, hành động hợp lý nhất là gì?`,
+          opts: ["Rà soát lại giả định và dữ liệu đầu vào", "Xóa dữ liệu ngay", "Đổi kết quả cho khớp", "Bỏ qua sai lệch"],
+          ans: 0,
+          exp: "Sai lệch thường chỉ ra giả định chưa sát thực tế hoặc lỗi đo lường cần kiểm tra."
+        },
+        {
+          diff: "medium",
+          q: (t) => `[${t} · 07] Trong suy luận theo chuỗi của ${t}, nếu A kéo theo B và B kéo theo C, điều gì đúng?`,
+          opts: ["A kéo theo C trong cùng điều kiện", "C luôn kéo theo A", "A không liên quan C", "B luôn sai"],
+          ans: 0,
+          exp: "Quan hệ kéo theo có tính bắc cầu khi các điều kiện liên kết giữ nguyên."
+        },
+        {
+          diff: "medium",
+          q: (t) => `[${t} · 08] Dấu hiệu nào cho thấy một kết luận trong ${t} đang vội vã khái quát quá mức?`,
+          opts: ["Dựa trên mẫu quá nhỏ hoặc thiếu đối chứng", "Nêu rõ phạm vi áp dụng", "Có số liệu đối chiếu", "Chỉ ra giới hạn mô hình"],
+          ans: 0,
+          exp: "Suy rộng từ mẫu nhỏ dễ tạo thiên lệch kết quả."
+        },
+        {
+          diff: "hard",
+          q: (t) => `[${t} · 09] Một quy trình ${t} đạt 90% độ chính xác ở từng bước độc lập gồm 2 bước nối tiếp. Tỉ lệ khớp cả 2 bước là bao nhiêu?`,
+          opts: ["81%", "90%", "95%", "45%"],
+          ans: 0,
+          exp: "0,9 × 0,9 = 0,81, tương đương 81% cho cả chuỗi hai bước độc lập."
+        },
+        {
+          diff: "hard",
+          q: (t) => `[${t} · 10] Trong tình huống đánh đổi giữa tốc độ và độ chính xác ở ${t}, cách tiếp cận cân bằng nhất là gì?`,
+          opts: ["Thiết lập ngưỡng kiểm tra chất lượng tối thiểu", "Bỏ qua kiểm tra để chạy nhanh", "Kiểm tra mọi thứ vô thời hạn", "Không đo lường kết quả"],
+          ans: 0,
+          exp: "Đặt ngưỡng kiểm tra giúp giữ tốc độ mà không đánh mất độ tin cậy cốt lõi."
+        }
+      ];
+
+      TOPICS.forEach((topic, tIdx) => {
+        const items = [];
+        for (let i = 0; i < 30; i++) {
+          const base = templates[i % templates.length];
+          const roundTag = Math.floor(i / templates.length) + 1;
+          const rotatedAns = (base.ans + i + tIdx) % 4;
+          const orderedOpts = base.opts.map((_, idx) => {
+            const sourceIdx = (idx - rotatedAns + base.ans + 4) % 4;
+            return base.opts[sourceIdx];
+          });
+          const correctIdx = orderedOpts.indexOf(base.opts[base.ans]);
+          items.push({
+            id: `${topic}-q-${i + 1}`,
+            topic,
+            difficulty: base.diff,
+            question: `${base.q(topic)} (Bộ #${roundTag})`,
+            options: orderedOpts,
+            answer: correctIdx,
+            explanation: base.exp
+          });
+        }
+        bank[topic] = items;
+      });
+
+      return bank;
+    }
+
+    const QUESTION_BANK = buildQuestionBank();
+
+    function generateUuidV4() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+      }
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+        const r = (Math.random() * 16) | 0;
+        const v = c === "x" ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    }
+
+    function createDefaultPlayerProfile() {
+      const shortCode = Math.floor(1000 + Math.random() * 9000);
+      return {
+        playerId: generateUuidV4(),
+        nickname: `Người chơi ${shortCode}`
+      };
+    }
+
+    function createDefaultState() {
+      return {
+        settings: {
+          themeMode: "system",
+          accentColor: "blue",
+          difficulty: "medium",
+          soundEnabled: true
+        },
+        shared: {
+          xp: 0,
+          streak: 0,
+          completedRuns: 0,
+          quizRuns: 0,
+          quizCorrect: 0,
+          quizAnswered: 0,
+          miniRuns: 0
+        },
+        history: [],
+        player: createDefaultPlayerProfile(),
+        personalBests: {
+          memory: 0,
+          word: 0,
+          spot: 0,
+          puzzle: 0
+        },
+        pendingSyncQueue: []
+      };
+    }
+
+    let memoryFallback = null;
+
+    function loadState() {
+      const def = createDefaultState();
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return def;
+        const parsed = JSON.parse(raw);
+        const mergedPlayer = {
+          playerId: (parsed.player && parsed.player.playerId) || def.player.playerId,
+          nickname: (parsed.player && parsed.player.nickname) || def.player.nickname
+        };
+        return {
+          settings: { ...def.settings, ...(parsed.settings || {}) },
+          shared: { ...def.shared, ...(parsed.shared || {}) },
+          history: Array.isArray(parsed.history) ? parsed.history.slice(0, 20) : [],
+          player: mergedPlayer,
+          personalBests: { ...def.personalBests, ...(parsed.personalBests || {}) },
+          pendingSyncQueue: Array.isArray(parsed.pendingSyncQueue)
+            ? parsed.pendingSyncQueue.slice(0, 40)
+            : []
+        };
+      } catch (_) {
+        return memoryFallback ? JSON.parse(JSON.stringify(memoryFallback)) : def;
+      }
+    }
+
+    function saveState(nextState) {
+      memoryFallback = JSON.parse(JSON.stringify(nextState));
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      } catch (_) {}
+    }
+
+    let state = loadState();
+
+    function loadLeaderboardCache() {
+      try {
+        const raw = window.localStorage.getItem(LEADERBOARD_CACHE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveLeaderboardCache(cacheObj) {
+      try {
+        window.localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(cacheObj));
+      } catch (_) {}
+    }
+
+    const runtime = {
+      tab: "home",
+      historyFilter: "ALL",
+      confirmResetStep: 0,
+      quizSession: null,
+      miniSession: null,
+      leaderboard: {
+        gameId: "memory",
+        scope: "alltime",
+        status: "idle",
+        errorMessage: "",
+        entries: [],
+        lastUpdated: "",
+        cache: loadLeaderboardCache(),
+        lastSubmitAt: 0,
+        lastSubmittedScoreByGame: {}
+      }
+    };
+
+    function isSupabaseConfigured() {
+      return Boolean(
+        SUPABASE_CONFIG.url &&
+        SUPABASE_CONFIG.anonKey &&
+        SUPABASE_CONFIG.url.startsWith("https://")
+      );
+    }
+
+    function sanitizeNickname(rawName) {
+      const cleaned = String(rawName || "")
+        .replace(/[\x00-\x1f\x7f]/g, "")
+        .trim()
+        .replace(/\s+/g, " ");
+      if (cleaned.length < 2) return "";
+      return cleaned.slice(0, 24);
+    }
+
+    function getStartOfCurrentWeekIso() {
+      const now = new Date();
+      const day = now.getDay();
+      const diffToMonday = day === 0 ? -6 : 1 - day;
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday, 0, 0, 0, 0);
+      return monday.toISOString();
+    }
+
+    function aggregateBestByPlayer(rows) {
+      const bestMap = new Map();
+      for (const row of rows) {
+        const pid = String(row.player_id || "");
+        if (!pid) continue;
+        const score = Number(row.score) || 0;
+        const createdAt = row.created_at || "";
+        const existing = bestMap.get(pid);
+        if (
+          !existing ||
+          score > existing.score ||
+          (score === existing.score && createdAt < existing.created_at)
+        ) {
+          bestMap.set(pid, {
+            player_id: pid,
+            nickname: sanitizeNickname(row.nickname) || "Người chơi",
+            game_id: row.game_id,
+            score,
+            created_at: createdAt
+          });
+        }
+      }
+
+      return Array.from(bestMap.values())
+        .sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return String(a.created_at).localeCompare(String(b.created_at));
+        })
+        .slice(0, 100)
+        .map((item, idx) => ({
+          ...item,
+          rank: idx + 1
+        }));
+    }
+
+    function buildLocalPreviewEntries(gameId, scope) {
+      const rows = [];
+      const myBest = Number(state.personalBests[gameId] || 0);
+      if (myBest > 0) {
+        rows.push({
+          player_id: state.player.playerId,
+          nickname: state.player.nickname,
+          game_id: gameId,
+          score: myBest,
+          created_at: new Date().toISOString()
+        });
+      }
+      for (const qItem of state.pendingSyncQueue) {
+        if (qItem.game_id === gameId) {
+          rows.push({
+            player_id: state.player.playerId,
+            nickname: qItem.nickname || state.player.nickname,
+            game_id: gameId,
+            score: Number(qItem.score) || 0,
+            created_at: qItem.created_at || new Date().toISOString()
+          });
+        }
+      }
+      const filtered =
+        scope === "weekly"
+          ? rows.filter((r) => r.created_at >= getStartOfCurrentWeekIso())
+          : rows;
+      return aggregateBestByPlayer(filtered);
+    }
+
+    async function fetchLeaderboard(gameId = runtime.leaderboard.gameId, scope = runtime.leaderboard.scope) {
+      runtime.leaderboard.gameId = gameId;
+      runtime.leaderboard.scope = scope;
+      runtime.leaderboard.status = "loading";
+      runtime.leaderboard.errorMessage = "";
+      if (runtime.tab === "leaderboard") render();
+
+      const cacheKey = `${gameId}:${scope}`;
+
+      if (!isSupabaseConfigured()) {
+        const previewEntries = buildLocalPreviewEntries(gameId, scope);
+        runtime.leaderboard.entries = previewEntries;
+        runtime.leaderboard.status = previewEntries.length > 0 ? "ready" : "empty";
+        runtime.leaderboard.errorMessage =
+          "Chưa cấu hình URL & Anon Key của Supabase. Đang hiển thị điểm cá nhân lưu trên thiết bị.";
+        if (runtime.tab === "leaderboard") render();
+        return;
+      }
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const cached = runtime.leaderboard.cache[cacheKey];
+        if (cached && Array.isArray(cached.entries) && cached.entries.length > 0) {
+          runtime.leaderboard.entries = cached.entries;
+          runtime.leaderboard.lastUpdated = cached.updatedAt || "";
+          runtime.leaderboard.status = "ready";
+        } else {
+          runtime.leaderboard.entries = buildLocalPreviewEntries(gameId, scope);
+          runtime.leaderboard.status = runtime.leaderboard.entries.length > 0 ? "ready" : "empty";
+        }
+        runtime.leaderboard.errorMessage = "Bạn đang ngoại tuyến — đang hiển thị dữ liệu đã lưu gần nhất.";
+        if (runtime.tab === "leaderboard") render();
+        return;
+      }
+
+      try {
+        const baseEndpoint = `${SUPABASE_CONFIG.url.replace(/\/+$/, "")}/rest/v1/${SUPABASE_CONFIG.table}`;
+        const params = new URLSearchParams({
+          select: "player_id,nickname,game_id,score,created_at",
+          game_id: `eq.${gameId}`,
+          order: "score.desc,created_at.asc",
+          limit: "300"
+        });
+
+        if (scope === "weekly") {
+          params.set("created_at", `gte.${getStartOfCurrentWeekIso()}`);
+        }
+
+        const resp = await fetch(`${baseEndpoint}?${params.toString()}`, {
+          method: "GET",
+          headers: {
+            apikey: SUPABASE_CONFIG.anonKey,
+            Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+            Accept: "application/json"
+          }
+        });
+
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+
+        const rawRows = await resp.json();
+        const ranked = aggregateBestByPlayer(Array.isArray(rawRows) ? rawRows : []);
+        const nowStr = new Date().toLocaleTimeString("vi-VN");
+
+        runtime.leaderboard.entries = ranked;
+        runtime.leaderboard.lastUpdated = nowStr;
+        runtime.leaderboard.status = ranked.length > 0 ? "ready" : "empty";
+        runtime.leaderboard.cache[cacheKey] = {
+          entries: ranked,
+          updatedAt: nowStr
+        };
+        saveLeaderboardCache(runtime.leaderboard.cache);
+      } catch (err) {
+        const cached = runtime.leaderboard.cache[cacheKey];
+        if (cached && Array.isArray(cached.entries) && cached.entries.length > 0) {
+          runtime.leaderboard.entries = cached.entries;
+          runtime.leaderboard.lastUpdated = cached.updatedAt || "";
+          runtime.leaderboard.status = "ready";
+        } else {
+          runtime.leaderboard.entries = buildLocalPreviewEntries(gameId, scope);
+          runtime.leaderboard.status = runtime.leaderboard.entries.length > 0 ? "ready" : "error";
+        }
+        runtime.leaderboard.errorMessage =
+          `Không thể tải bảng xếp hạng trực tuyến (${err && err.message ? err.message : "lỗi mạng"}).`;
+      }
+
+      if (runtime.tab === "leaderboard") render();
+    }
+
+    async function postScoreToSupabase(payload) {
+      const endpoint = `${SUPABASE_CONFIG.url.replace(/\/+$/, "")}/rest/v1/${SUPABASE_CONFIG.table}`;
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_CONFIG.anonKey,
+          Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!resp.ok) {
+        const detail = await resp.text().catch(() => "");
+        throw new Error(detail || `HTTP ${resp.status}`);
+      }
+    }
+
+    async function submitMiniGameScore(gameId, rawScore) {
+      const numericScore = Math.max(0, Math.min(SUPABASE_CONFIG.maxReasonableScore, Number(rawScore) || 0));
+      const prevBest = Number(state.personalBests[gameId] || 0);
+      if (numericScore > prevBest) {
+        state.personalBests[gameId] = numericScore;
+        saveState(state);
+      }
+
+      const payload = {
+        player_id: state.player.playerId,
+        nickname: sanitizeNickname(state.player.nickname) || "Người chơi",
+        game_id: gameId,
+        score: numericScore,
+        created_at: new Date().toISOString()
+      };
+
+      const nowMs = Date.now();
+      const tooFrequent = nowMs - runtime.leaderboard.lastSubmitAt < SUPABASE_CONFIG.minSubmitIntervalMs;
+      const duplicateScore = runtime.leaderboard.lastSubmittedScoreByGame[gameId] === numericScore;
+
+      if (!isSupabaseConfigured()) {
+        state.pendingSyncQueue = [
+          payload,
+          ...state.pendingSyncQueue.filter(
+            (q) => !(q.game_id === gameId && q.score === numericScore)
+          )
+        ].slice(0, 40);
+        saveState(state);
+        return {
+          status: "unconfigured",
+          message: "Đã lưu điểm cục bộ (chưa cấu hình Supabase để đồng bộ trực tuyến)."
+        };
+      }
+
+      if (tooFrequent || duplicateScore) {
+        return {
+          status: "throttled",
+          message: "Điểm đã được ghi nhận cục bộ; tạm hoãn gửi trùng/quá nhanh để chống spam."
+        };
+      }
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        state.pendingSyncQueue = [payload, ...state.pendingSyncQueue].slice(0, 40);
+        saveState(state);
+        return {
+          status: "queued",
+          message: "Mất kết nối — điểm đã lưu cục bộ và chờ đồng bộ khi có mạng."
+        };
+      }
+
+      try {
+        await postScoreToSupabase(payload);
+        runtime.leaderboard.lastSubmitAt = nowMs;
+        runtime.leaderboard.lastSubmittedScoreByGame[gameId] = numericScore;
+        await fetchLeaderboard(gameId, runtime.leaderboard.scope);
+        return {
+          status: "synced",
+          message: "Đã đồng bộ điểm lên bảng xếp hạng trực tuyến!"
+        };
+      } catch (_) {
+        state.pendingSyncQueue = [payload, ...state.pendingSyncQueue].slice(0, 40);
+        saveState(state);
+        return {
+          status: "queued",
+          message: "Chưa đồng bộ được ngay — điểm đã lưu cục bộ để gửi lại sau."
+        };
+      }
+    }
+
+    async function flushPendingSyncQueue() {
+      if (!isSupabaseConfigured()) {
+        showToast("Chưa cấu hình Supabase URL & Anon Key");
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        showToast("Đang ngoại tuyến, chưa thể đồng bộ");
+        return;
+      }
+      if (!state.pendingSyncQueue.length) {
+        await fetchLeaderboard(runtime.leaderboard.gameId, runtime.leaderboard.scope);
+        showToast("Không có điểm nào đang chờ đồng bộ");
+        return;
+      }
+
+      const remaining = [];
+      let syncedCount = 0;
+
+      for (const item of state.pendingSyncQueue) {
+        try {
+          await postScoreToSupabase({
+            player_id: state.player.playerId,
+            nickname: sanitizeNickname(state.player.nickname) || item.nickname || "Người chơi",
+            game_id: item.game_id,
+            score: Number(item.score) || 0,
+            created_at: item.created_at || new Date().toISOString()
+          });
+          syncedCount += 1;
+        } catch (_) {
+          remaining.push(item);
+        }
+      }
+
+      state.pendingSyncQueue = remaining;
+      saveState(state);
+      await fetchLeaderboard(runtime.leaderboard.gameId, runtime.leaderboard.scope);
+
+      if (syncedCount > 0 && remaining.length === 0) {
+        showToast(`Đã đồng bộ ${syncedCount} điểm chờ lên bảng xếp hạng`);
+      } else if (syncedCount > 0) {
+        showToast(`Đã đồng bộ ${syncedCount} điểm, còn ${remaining.length} điểm chờ`);
+      } else {
+        showToast("Đồng bộ chưa thành công, giữ điểm trong hàng đợi cục bộ");
+      }
+    }
+
+    async function updateNicknameAndSync(newRawName) {
+      const cleaned = sanitizeNickname(newRawName);
+      if (!cleaned) {
+        showToast("Biệt danh cần từ 2 đến 24 ký tự");
+        return false;
+      }
+      state.player.nickname = cleaned;
+      state.pendingSyncQueue = state.pendingSyncQueue.map((q) => ({
+        ...q,
+        nickname: cleaned
+      }));
+      saveState(state);
+
+      if (isSupabaseConfigured() && (!navigator || navigator.onLine !== false)) {
+        try {
+          const endpoint = `${SUPABASE_CONFIG.url.replace(/\/+$/, "")}/rest/v1/${SUPABASE_CONFIG.table}?player_id=eq.${encodeURIComponent(state.player.playerId)}`;
+          await fetch(endpoint, {
+            method: "PATCH",
+            headers: {
+              apikey: SUPABASE_CONFIG.anonKey,
+              Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+              "Content-Type": "application/json",
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify({ nickname: cleaned })
+          });
+          await fetchLeaderboard(runtime.leaderboard.gameId, runtime.leaderboard.scope);
+        } catch (_) {}
+      }
+
+      showToast(`Đã cập nhật biệt danh: ${cleaned}`);
+      render();
+      return true;
+    }
+
+    function playTone(type) {
+      if (!state.settings.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = "sine";
+        osc.frequency.value = type === "ok" ? 660 : type === "err" ? 240 : 520;
+        gain.gain.setValueAtTime(0.06, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+      } catch (_) {}
+    }
+
+    function showToast(msg) {
+      const existing = document.querySelector(".toast");
+      if (existing) existing.remove();
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    function applyThemeAndAccent() {
+      const prefersDark =
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const mode = state.settings.themeMode;
+      const effective = mode === "system" ? (prefersDark ? "dark" : "light") : mode;
+      const accent =
+        ACCENT_OPTIONS.find((a) => a.key === state.settings.accentColor) ||
+        ACCENT_OPTIONS[0];
+
+      const root = document.documentElement;
+      root.dataset.theme = effective;
+      root.dataset.themeMode = mode;
+      root.classList.toggle("theme-dark", effective === "dark");
+      root.classList.toggle("theme-light", effective === "light");
+      root.style.setProperty("--accent", accent.hex);
+      root.style.setProperty("--accent-dark", accent.dark);
+      root.style.setProperty("--accent-rgb", accent.rgb);
+
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute("content", effective === "dark" ? "#0f172a" : accent.hex);
+      }
+
+      const soundBtn = document.getElementById("btnSoundToggle");
+      if (soundBtn) {
+        soundBtn.textContent = state.settings.soundEnabled ? "🔊" : "🔇";
+      }
+
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === runtime.tab);
+      });
+    }
+
+    function recordRun({ modeKey, title, score, resultText, difficulty, isQuiz, correctCount, totalCount }) {
+      const earnedXp = Math.max(10, Number(score) || 0);
+      state.shared.xp += earnedXp;
+      state.shared.streak += 1;
+      state.shared.completedRuns += 1;
+
+      if (isQuiz) {
+        state.shared.quizRuns += 1;
+        state.shared.quizCorrect += correctCount || 0;
+        state.shared.quizAnswered += totalCount || 0;
+      } else {
+        state.shared.miniRuns += 1;
+      }
+
+      const entry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        modeKey,
+        title,
+        score: Number(score) || 0,
+        earnedXp,
+        resultText,
+        difficulty: DIFFICULTY_LABELS[difficulty] || "Trung bình",
+        timestamp: new Date().toLocaleString("vi-VN")
+      };
+
+      state.history = [entry, ...state.history].slice(0, 20);
+      saveState(state);
+    }
+
+    function shuffleArray(list) {
+      const arr = list.slice();
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function startQuiz(topic) {
+      const diff = state.settings.difficulty;
+      const pool = QUESTION_BANK[topic] || QUESTION_BANK[TOPICS[0]];
+      const prioritized = [
+        ...shuffleArray(pool.filter((q) => q.difficulty === diff)),
+        ...shuffleArray(pool.filter((q) => q.difficulty !== diff))
+      ];
+      const selected = prioritized.slice(0, 10);
+
+      runtime.quizSession = {
+        topic,
+        difficulty: diff,
+        questions: selected,
+        index: 0,
+        score: 0,
+        correctCount: 0,
+        chosenIndex: null,
+        finished: false
+      };
+      runtime.tab = "quiz";
+      playTone("ok");
+      render();
+    }
+
+    function startMiniGame(gameId) {
+      const diff = state.settings.difficulty;
+      if (gameId === "memory") {
+        const icons = ["🚀", "⚡", "🎯", "🧠", "🌟", "🎲"];
+        const deck = shuffleArray([...icons, ...icons]).map((sym, idx) => ({
+          id: idx,
+          sym,
+          open: false,
+          matched: false
+        }));
+        runtime.miniSession = {
+          id: "memory",
+          title: "Memory Match",
+          guide: "Lật thẻ để tìm 6 cặp biểu tượng giống nhau. Ghép đúng liên tiếp để cộng điểm nhanh.",
+          phase: "guide",
+          deck,
+          firstPick: null,
+          moves: 0,
+          score: 0,
+          finished: false,
+          resultText: "",
+          syncNotice: ""
+        };
+      } else if (gameId === "word") {
+        const words = [
+          { word: "NGANHA", hint: "Hệ thống sao chứa Trái Đất (6 chữ)" },
+          { word: "TUDUY", hint: "Khả năng suy luận và phân tích (5 chữ)" },
+          { word: "KHAMPHA", hint: "Tìm tòi điều mới mẻ (7 chữ)" },
+          { word: "THUTHACH", hint: "Tình huống kiểm tra bản lĩnh (8 chữ)" }
+        ];
+        const target = words[Math.floor(Math.random() * words.length)];
+        runtime.miniSession = {
+          id: "word",
+          title: "Word Puzzle",
+          guide: "Sắp xếp các chữ cái thành từ tiếng Việt đúng theo gợi ý.",
+          phase: "guide",
+          targetWord: target.word,
+          hint: target.hint,
+          letters: shuffleArray(target.word.split("").map((ch, idx) => ({ id: idx, ch, used: false }))),
+          picked: [],
+          score: 0,
+          finished: false,
+          resultText: "",
+          syncNotice: ""
+        };
+      } else if (gameId === "spot") {
+        runtime.miniSession = {
+          id: "spot",
+          title: "Spot the Difference",
+          guide: "Chạm vào 3 điểm khác biệt trên khung hình bên phải so với khung gốc bên trái.",
+          phase: "guide",
+          spots: [
+            { id: "s1", label: "Điểm 1", top: "28%", left: "26%", found: false },
+            { id: "s2", label: "Điểm 2", top: "62%", left: "54%", found: false },
+            { id: "s3", label: "Điểm 3", top: "36%", left: "78%", found: false }
+          ],
+          score: 0,
+          finished: false,
+          resultText: "",
+          syncNotice: ""
+        };
+      } else {
+        const puzzles = [
+          {
+            q: "Dãy số 3, 6, 12, 24 tiếp theo là số nào?",
+            opts: ["36", "48", "30", "42"],
+            ans: 1,
+            explain: "Mỗi số nhân đôi so với số liền trước: 24 × 2 = 48."
+          },
+          {
+            q: "Có 3 công tắc ở ngoài phòng kín, chỉ 1 công tắc bật đèn. Bạn được mở cửa 1 lần, làm sao biết chắc?",
+            opts: ["Bật công tắc 1 vài phút rồi tắt, bật công tắc 2 rồi mở cửa", "Bật cả 3 cùng lúc", "Chỉ bấm công tắc 3", "Không thể xác định"],
+            ans: 0,
+            explain: "Đèn sáng là công tắc 2; đèn tắt nhưng bóng còn ấm là công tắc 1; bóng nguội là công tắc 3."
+          }
+        ];
+        runtime.miniSession = {
+          id: "puzzle",
+          title: "Mini Puzzle",
+          guide: "Giải các câu đố ngắn về quy luật và suy luận logic.",
+          phase: "guide",
+          items: puzzles,
+          index: 0,
+          score: 0,
+          feedback: "",
+          finished: false,
+          resultText: "",
+          syncNotice: ""
+        };
+      }
+      runtime.miniSession.difficulty = diff;
+      runtime.tab = "mini";
+      render();
+    }
+
+    function finishMiniGame(session) {
+      if (session.finished) return;
+      session.finished = true;
+      session.phase = "result";
+      const finalScore = Math.max(20, session.score);
+      session.score = finalScore;
+      recordRun({
+        modeKey: session.id,
+        title: session.title,
+        score: finalScore,
+        resultText: session.resultText || "Hoàn thành lượt chơi",
+        difficulty: session.difficulty,
+        isQuiz: false
+      });
+      playTone("ok");
+
+      submitMiniGameScore(session.id, finalScore).then((res) => {
+        if (runtime.miniSession === session) {
+          session.syncNotice = res.message;
+          render();
+        }
+      });
+    }
+
+    function openLeaderboardForGame(gameId) {
+      runtime.leaderboard.gameId = gameId;
+      runtime.tab = "leaderboard";
+      fetchLeaderboard(gameId, runtime.leaderboard.scope);
+      render();
+    }
+
+    function renderHome() {
+      const accuracy =
+        state.shared.quizAnswered > 0
+          ? Math.round((state.shared.quizCorrect / state.shared.quizAnswered) * 100)
+          : 0;
+      const level = Math.floor(state.shared.xp / 100) + 1;
+      const pendingCount = state.pendingSyncQueue.length;
+
+      return `
+        <section class="hero-card">
+          <span class="hero-pill">Nền tảng hợp nhất · Quiz &amp; Mini Games</span>
+          <h2 class="hero-title">Khám phá tri thức &amp; giải trí liền mạch</h2>
+          <p class="hero-desc">
+            Mọi lượt Quiz và 4 Mini Games cộng dồn vào chung bể XP, chuỗi hoạt động và lịch sử 20 lượt gần nhất.
+          </p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">Tổng XP chung</div>
+              <div class="stat-value">${state.shared.xp}</div>
+              <div class="stat-note">Cấp ${level}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Chuỗi hoạt động</div>
+              <div class="stat-value">${state.shared.streak}</div>
+              <div class="stat-note">${state.shared.completedRuns} lượt hoàn tất</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Quiz đã chơi</div>
+              <div class="stat-value">${state.shared.quizRuns}</div>
+              <div class="stat-note">Độ chính xác: ${accuracy}%</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Mini Games</div>
+              <div class="stat-value">${state.shared.miniRuns}</div>
+              <div class="stat-note">${pendingCount > 0 ? `${pendingCount} điểm chờ đồng bộ` : "4 trò chơi tương tác"}</div>
+            </div>
+          </div>
+        </section>
+
+        <div class="card">
+          <strong>Độ khó mặc định</strong>
+          <div class="segmented">
+            ${["easy", "medium", "hard"]
+              .map(
+                (d) => `
+              <button class="seg-btn ${state.settings.difficulty === d ? "active" : ""}" data-set-diff="${d}" type="button">
+                ${DIFFICULTY_LABELS[d]}
+              </button>`
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <div class="section-title">
+          <span>Chủ đề Quiz (10 câu / lượt)</span>
+          <span class="badge">7 chủ đề · 210 câu</span>
+        </div>
+        <div class="list-grid">
+          ${TOPICS.map(
+            (topic) => `
+            <button class="tile-btn" data-start-quiz="${topic}" type="button">
+              <div>
+                <p class="tile-title">${topic}</p>
+                <p class="tile-meta">30 câu · Ưu tiên độ ${DIFFICULTY_LABELS[state.settings.difficulty].toLowerCase()}</p>
+              </div>
+              <span class="badge">Chơi ngay</span>
+            </button>`
+          ).join("")}
+        </div>
+      `;
+    }
+
+    function renderQuiz() {
+      const qs = runtime.quizSession;
+      if (!qs) return renderHome();
+
+      if (qs.finished) {
+        return `
+          <div class="card">
+            <span class="badge">Hoàn thành Quiz</span>
+            <h2 style="margin:8px 0 4px;">${qs.topic}</h2>
+            <p class="tile-meta">Độ khó: ${DIFFICULTY_LABELS[qs.difficulty]} · Đúng ${qs.correctCount}/${qs.questions.length} câu</p>
+            <div class="stats-grid" style="margin-top:12px;">
+              <div class="stat-box" style="background:var(--bg-subtle);color:var(--text-main);">
+                <div class="stat-label">Điểm lượt này</div>
+                <div class="stat-value" style="color:var(--accent);">${qs.score}</div>
+              </div>
+              <div class="stat-box" style="background:var(--bg-subtle);color:var(--text-main);">
+                <div class="stat-label">Tổng XP chung</div>
+                <div class="stat-value">${state.shared.xp}</div>
+              </div>
+            </div>
+            <div class="row-actions" style="margin-top:14px;">
+              <button class="primary-btn" data-start-quiz="${qs.topic}" type="button">Chơi lại chủ đề</button>
+              <button class="secondary-btn" data-nav="games" type="button">Sang Mini Games</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const item = qs.questions[qs.index];
+      const pct = Math.round(((qs.index + 1) / qs.questions.length) * 100);
+      const answered = qs.chosenIndex !== null;
+
+      return `
+        <div class="progress-wrap">
+          <div class="progress-meta">
+            <span>${qs.topic} · ${DIFFICULTY_LABELS[qs.difficulty]}</span>
+            <span>Câu ${qs.index + 1}/${qs.questions.length} (${pct}%)</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <p style="font-size:16px;font-weight:700;margin:0 0 12px;">${item.question}</p>
+          <div class="list-grid">
+            ${item.options
+              .map((opt, idx) => {
+                let cls = "option-btn";
+                if (answered) {
+                  if (idx === item.answer) cls += " correct";
+                  else if (idx === qs.chosenIndex) cls += " wrong";
+                }
+                return `<button class="${cls}" data-pick-opt="${idx}" ${answered ? "disabled" : ""} type="button">${String.fromCharCode(65 + idx)}. ${opt}</button>`;
+              })
+              .join("")}
+          </div>
+
+          ${
+            answered
+              ? `
+              <div class="explain-box">
+                <strong>${qs.chosenIndex === item.answer ? "Chính xác!" : "Chưa chính xác."}</strong>
+                <p style="margin:4px 0 0;">${item.explanation}</p>
+              </div>
+              <button class="primary-btn" style="margin-top:12px;" data-next-q="1" type="button">
+                ${qs.index + 1 >= qs.questions.length ? "Xem tổng kết" : "Câu tiếp theo"}
+              </button>`
+              : ""
+          }
+        </div>
+      `;
+    }
+
+    function renderMiniGamesHub() {
+      return `
+        <div class="section-title">
+          <span>Trung tâm Mini Games</span>
+          <span class="badge">4 trò chơi</span>
+        </div>
+        <div class="list-grid">
+          ${MINI_GAME_META.map(
+            (g) => `
+            <div class="card" style="margin-bottom:0;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+                <div>
+                  <p class="tile-title">${g.name}</p>
+                  <p class="tile-meta">${g.desc}</p>
+                  <p class="tile-meta" style="margin-top:4px;">Kỷ lục cá nhân: <strong>${state.personalBests[g.id] || 0}</strong></p>
+                </div>
+                <span class="badge">${g.id.toUpperCase()}</span>
+              </div>
+              <div class="row-actions">
+                <button class="primary-btn" data-launch-mini="${g.id}" type="button">Vào chơi</button>
+                <button class="secondary-btn" data-open-lb="${g.id}" type="button">Leaderboard</button>
+              </div>
+            </div>`
+          ).join("")}
+        </div>
+      `;
+    }
+
+    function renderActiveMiniGame() {
+      const m = runtime.miniSession;
+      if (!m) return renderMiniGamesHub();
+
+      const lbButtonHtml = `
+        <button class="secondary-btn" style="margin-top:10px;" data-open-lb="${m.id}" type="button">
+          🏆 Leaderboard (${m.title})
+        </button>
+      `;
+
+      if (m.phase === "guide") {
+        return `
+          <div class="card">
+            <span class="badge">Hướng dẫn cách chơi</span>
+            <h2 style="margin:8px 0 6px;">${m.title}</h2>
+            <p style="margin:0 0 14px;color:var(--text-muted);">${m.guide}</p>
+            <button class="primary-btn" data-mini-start="1" type="button">Bắt đầu chơi</button>
+            ${lbButtonHtml}
+          </div>
+        `;
+      }
+
+      if (m.phase === "result") {
+        return `
+          <div class="card">
+            <span class="badge">Kết quả</span>
+            <h2 style="margin:8px 0 4px;">${m.title}</h2>
+            <p class="tile-meta">${m.resultText} · Điểm: <strong>${m.score}</strong></p>
+            ${m.syncNotice ? `<div class="explain-box">${m.syncNotice}</div>` : ""}
+            <div class="row-actions" style="margin-top:14px;">
+              <button class="primary-btn" data-launch-mini="${m.id}" type="button">Chơi lại</button>
+              <button class="secondary-btn" data-open-lb="${m.id}" type="button">Xem Leaderboard</button>
+            </div>
+            <button class="secondary-btn" style="margin-top:8px;" data-nav="games" type="button">Danh sách Mini Games</button>
+          </div>
+        `;
+      }
+
+      if (m.id === "memory") {
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">
+              <span>Memory Match · Lượt lật: ${m.moves}</span>
+              <span>Điểm: ${m.score}</span>
+            </div>
+            <div class="memory-grid">
+              ${m.deck
+                .map(
+                  (c) => `
+                <button class="memory-card ${c.open ? "revealed" : ""} ${c.matched ? "matched" : ""}" data-mem-id="${c.id}" type="button">
+                  ${c.open || c.matched ? c.sym : "?"}
+                </button>`
+                )
+                .join("")}
+            </div>
+            ${lbButtonHtml}
+          </div>
+        `;
+      }
+
+      if (m.id === "word") {
+        const currentWord = m.picked.map((p) => p.ch).join("");
+        return `
+          <div class="card">
+            <strong>Word Puzzle · Gợi ý:</strong>
+            <p style="margin:4px 0 10px;color:var(--text-muted);font-size:13px;">${m.hint}</p>
+            <div style="padding:12px;border-radius:12px;background:var(--bg-card);border:1px solid var(--border-color);font-size:18px;font-weight:800;letter-spacing:4px;min-height:48px;">
+              ${currentWord || "_ ".repeat(m.targetWord.length)}
+            </div>
+            <div class="letter-pool">
+              ${m.letters
+                .map(
+                  (l) => `
+                <button class="letter-chip" data-letter-id="${l.id}" ${l.used ? "disabled style='opacity:0.35'" : ""} type="button">
+                  ${l.ch}
+                </button>`
+                )
+                .join("")}
+            </div>
+            <div class="row-actions">
+              <button class="secondary-btn" data-word-clear="1" type="button">Xóa lượt chọn</button>
+              <button class="primary-btn" data-word-check="1" type="button">Kiểm tra từ</button>
+            </div>
+            ${lbButtonHtml}
+          </div>
+        `;
+      }
+
+      if (m.id === "spot") {
+        const foundCount = m.spots.filter((s) => s.found).length;
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">
+              <span>Spot the Difference</span>
+              <span>Đã tìm: ${foundCount}/${m.spots.length}</span>
+            </div>
+            <div class="spot-stage">
+              <div class="spot-box" style="display:grid;place-items:center;font-weight:700;font-size:13px;">
+                Khung gốc chuẩn
+              </div>
+              <div class="spot-box">
+                ${m.spots
+                  .map(
+                    (s) => `
+                  <button class="spot-target ${s.found ? "found" : ""}" style="top:${s.top};left:${s.left};" data-spot-id="${s.id}" aria-label="${s.label}" type="button"></button>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+            ${lbButtonHtml}
+          </div>
+        `;
+      }
+
+      const cur = m.items[m.index];
+      return `
+        <div class="card">
+          <div style="font-size:12px;color:var(--text-muted);font-weight:700;">
+            Câu đố ${m.index + 1}/${m.items.length} · Điểm: ${m.score}
+          </div>
+          <p style="font-size:15px;font-weight:700;margin:6px 0 12px;">${cur.q}</p>
+          <div class="list-grid">
+            ${cur.opts
+              .map(
+                (o, idx) => `
+              <button class="option-btn" data-puzzle-opt="${idx}" type="button">${o}</button>`
+              )
+              .join("")}
+          </div>
+          ${m.feedback ? `<div class="explain-box">${m.feedback}</div>` : ""}
+          ${lbButtonHtml}
+        </div>
+      `;
+    }
+
+    function renderLeaderboard() {
+      const lb = runtime.leaderboard;
+      const activeGameMeta =
+        MINI_GAME_META.find((g) => g.id === lb.gameId) || MINI_GAME_META[0];
+      const myEntry = lb.entries.find((e) => e.player_id === state.player.playerId);
+      const pendingCount = state.pendingSyncQueue.length;
+
+      let listHtml = "";
+      if (lb.status === "loading") {
+        listHtml = `
+          <div class="card">
+            <p style="margin:0;font-weight:700;">Đang tải bảng xếp hạng ${activeGameMeta.name}...</p>
+            <p class="tile-meta" style="margin-top:4px;">Vui lòng đợi trong giây lát.</p>
+          </div>
+        `;
+      } else if (lb.status === "error" && lb.entries.length === 0) {
+        listHtml = `
+          <div class="error-box">
+            <strong>Không thể tải bảng xếp hạng</strong>
+            <p style="margin:4px 0 10px;">${lb.errorMessage || "Đã xảy ra lỗi kết nối."}</p>
+            <button class="secondary-btn" data-lb-refresh="1" type="button">Thử tải lại</button>
+          </div>
+        `;
+      } else if (lb.entries.length === 0) {
+        listHtml = `
+          <div class="card">
+            <p style="margin:0;font-weight:700;">Chưa có thành tích nào</p>
+            <p class="tile-meta" style="margin-top:4px;">
+              ${
+                lb.scope === "weekly"
+                  ? `Chưa có điểm nào cho ${activeGameMeta.name} trong tuần này. Chơi ngay để mở đầu bảng!`
+                  : `Chưa có điểm nào cho ${activeGameMeta.name}. Hãy là người đầu tiên ghi điểm!`
+              }
+            </p>
+            <button class="primary-btn" style="margin-top:12px;" data-launch-mini="${activeGameMeta.id}" type="button">
+              Chơi ${activeGameMeta.name}
+            </button>
+          </div>
+        `;
+      } else {
+        listHtml = lb.entries
+          .map((item) => {
+            const isMe = item.player_id === state.player.playerId;
+            let medalClass = "";
+            let medalText = `#${item.rank}`;
+            if (item.rank === 1) {
+              medalClass = "gold";
+              medalText = "🥇";
+            } else if (item.rank === 2) {
+              medalClass = "silver";
+              medalText = "🥈";
+            } else if (item.rank === 3) {
+              medalClass = "bronze";
+              medalText = "🥉";
+            }
+
+            return `
+              <div class="lb-row ${isMe ? "me" : ""}">
+                <div class="lb-left">
+                  <div class="rank-medal ${medalClass}">${medalText}</div>
+                  <div style="min-width:0;">
+                    <div style="font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                      ${item.nickname} ${isMe ? `<span class="badge" style="margin-left:4px;">Bạn</span>` : ""}
+                    </div>
+                    <div class="tile-meta">#${item.rank} · ${activeGameMeta.name}</div>
+                  </div>
+                </div>
+                <div style="text-align:right;flex-shrink:0;">
+                  <div style="font-size:15px;font-weight:800;color:var(--accent);">${item.score}</div>
+                  <div class="tile-meta">điểm</div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong>Chọn Mini Game (Top 100)</strong>
+            <span class="badge">${lb.scope === "weekly" ? "Weekly" : "All-time"}</span>
+          </div>
+          <div class="lb-game-tabs">
+            ${MINI_GAME_META.map(
+              (g) => `
+              <button class="seg-btn ${lb.gameId === g.id ? "active" : ""}" data-lb-game="${g.id}" type="button">
+                ${g.name}
+              </button>`
+            ).join("")}
+          </div>
+
+          <div class="segmented-two" style="margin-top:10px;">
+            <button class="seg-btn ${lb.scope === "alltime" ? "active" : ""}" data-lb-scope="alltime" type="button">
+              All-time
+            </button>
+            <button class="seg-btn ${lb.scope === "weekly" ? "active" : ""}" data-lb-scope="weekly" type="button">
+              Weekly
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div class="tile-meta">Hạng của bạn (${activeGameMeta.name})</div>
+              <div style="font-size:16px;font-weight:800;margin-top:2px;">
+                ${
+                  myEntry
+                    ? `Hạng #${myEntry.rank} · Kỷ lục ${myEntry.score} điểm`
+                    : `Chưa có hạng trên bảng · Kỷ lục cá nhân: ${state.personalBests[lb.gameId] || 0} điểm`
+                }
+              </div>
+              <div class="tile-meta" style="margin-top:2px;">Biệt danh: <strong>${state.player.nickname}</strong></div>
+            </div>
+            <button class="icon-btn" data-lb-refresh="1" type="button">↻ Tải lại</button>
+          </div>
+
+          ${
+            pendingCount > 0
+              ? `
+              <div class="explain-box" style="margin-top:10px;">
+                Có <strong>${pendingCount}</strong> lượt điểm đang lưu cục bộ chờ đồng bộ.
+                <button class="secondary-btn" style="margin-top:8px;" data-lb-sync="1" type="button">
+                  Đồng bộ điểm chờ ngay
+                </button>
+              </div>`
+              : ""
+          }
+
+          ${
+            lb.errorMessage && lb.status !== "error"
+              ? `<p class="tile-meta" style="margin-top:8px;color:var(--warning);">${lb.errorMessage}</p>`
+              : ""
+          }
+          ${
+            lb.lastUpdated
+              ? `<p class="tile-meta" style="margin-top:6px;">Cập nhật lúc: ${lb.lastUpdated}</p>`
+              : ""
+          }
+        </div>
+
+        <div class="section-title">
+          <span>Bảng xếp hạng · ${activeGameMeta.name}</span>
+          <span class="badge">${lb.entries.length}/100</span>
+        </div>
+        ${listHtml}
+      `;
+    }
+
+    function renderHistory() {
+      const filters = [
+        { key: "ALL", label: "Tất cả" },
+        { key: "quiz", label: "Quiz" },
+        { key: "memory", label: "Memory" },
+        { key: "word", label: "Word" },
+        { key: "spot", label: "Spot" },
+        { key: "puzzle", label: "Puzzle" }
+      ];
+
+      const items =
+        runtime.historyFilter === "ALL"
+          ? state.history
+          : state.history.filter((h) => h.modeKey === runtime.historyFilter);
+
+      return `
+        <div class="section-title">
+          <span>Lịch sử hoạt động (tối đa 20 lượt)</span>
+          <span class="badge">${items.length} mục</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+          ${filters
+            .map(
+              (f) => `
+            <button class="icon-btn ${runtime.historyFilter === f.key ? "primary" : ""}" data-hist-filter="${f.key}" type="button">
+              ${f.label}
+            </button>`
+            )
+            .join("")}
+        </div>
+
+        ${
+          items.length
+            ? items
+                .map(
+                  (h) => `
+              <div class="history-item">
+                <div style="display:flex;justify-content:space-between;gap:8px;">
+                  <strong>${h.title}</strong>
+                  <span class="badge">+${h.earnedXp} XP</span>
+                </div>
+                <p class="tile-meta" style="margin-top:4px;">
+                  Điểm: ${h.score} · Độ khó: ${h.difficulty} · ${h.resultText}
+                </p>
+                <p class="tile-meta" style="margin-top:2px;">${h.timestamp}</p>
+              </div>`
+                )
+                .join("")
+            : `<div class="card"><p class="tile-meta" style="margin:0;">Chưa có lượt chơi nào trong bộ lọc hiện tại.</p></div>`
+        }
+      `;
+    }
+
+    function renderSettings() {
+      const prefersDark =
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const connected = isSupabaseConfigured();
+
+      return `
+        <div class="card">
+          <strong>Biệt danh &amp; nhận diện thiết bị</strong>
+          <p class="tile-meta" style="margin-top:2px;">
+            Hiển thị trên Leaderboard công khai (không lưu email hay thông tin cá nhân).
+          </p>
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <input
+              id="nicknameInput"
+              class="input-field"
+              type="text"
+              maxlength="24"
+              value="${state.player.nickname.replace(/"/g, "&quot;")}"
+              placeholder="Nhập biệt danh (2–24 ký tự)"
+            />
+            <button class="icon-btn primary" id="btnSaveNickname" type="button">Lưu</button>
+          </div>
+          <p class="tile-meta" style="margin-top:8px;">
+            Mã thiết bị ẩn danh: <code>${state.player.playerId.slice(0, 8)}...</code>
+          </p>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong>Trạng thái kết nối Supabase</strong>
+            <span class="badge ${connected ? "ok" : "warn"}">${connected ? "Đã cấu hình" : "Chưa cấu hình"}</span>
+          </div>
+          <p class="tile-meta" style="margin-top:6px;">
+            ${
+              connected
+                ? `Đang dùng bảng <code>${SUPABASE_CONFIG.table}</code> với khóa công khai Anon Key.`
+                : "Điền <code>url</code> và <code>anonKey</code> trong <code>SUPABASE_CONFIG</code> của <code>index.html</code> để bật xếp hạng trực tuyến."
+            }
+          </p>
+          <p class="tile-meta" style="margin-top:4px;">
+            Điểm chờ đồng bộ cục bộ: <strong>${state.pendingSyncQueue.length}</strong>
+          </p>
+          ${
+            state.pendingSyncQueue.length > 0
+              ? `<button class="secondary-btn" style="margin-top:8px;" data-lb-sync="1" type="button">Đồng bộ ngay</button>`
+              : ""
+          }
+        </div>
+
+        <div class="card">
+          <strong>Giao diện sáng / tối / hệ thống</strong>
+          <p class="tile-meta" style="margin-top:2px;">
+            Hệ điều hành hiện tại: ${prefersDark ? "Tối (Dark)" : "Sáng (Light)"}
+          </p>
+          <div class="segmented">
+            ${[
+              ["light", "Light"],
+              ["dark", "Dark"],
+              ["system", "System"]
+            ]
+              .map(
+                ([val, lbl]) => `
+              <button class="seg-btn ${state.settings.themeMode === val ? "active" : ""}" data-set-theme="${val}" type="button">
+                ${lbl}
+              </button>`
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <strong>Màu chủ đạo (Accent Color)</strong>
+          <div class="swatch-grid">
+            ${ACCENT_OPTIONS.map(
+              (c) => `
+              <button class="swatch-btn ${state.settings.accentColor === c.key ? "selected" : ""}" style="background:${c.hex};" data-set-accent="${c.key}" type="button">
+                ${c.label}
+              </button>`
+            ).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <strong>Hiệu ứng âm thanh</strong>
+          <div style="margin-top:8px;">
+            <button class="secondary-btn" data-toggle-sound="1" type="button">
+              ${state.settings.soundEnabled ? "Đang bật âm thanh (Nhấn để tắt)" : "Đang tắt âm thanh (Nhấn để bật)"}
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <strong>Quản lý dữ liệu thành tích &amp; lịch sử</strong>
+          <p class="tile-meta" style="margin:4px 0 10px;">
+            Xóa toàn bộ XP, chuỗi hoạt động, kỷ lục cá nhân và lịch sử 20 lượt chơi.
+          </p>
+          ${
+            runtime.confirmResetStep === 0
+              ? `<button class="danger-btn" data-reset-step="1" type="button">Xóa toàn bộ dữ liệu</button>`
+              : `
+              <div class="explain-box" style="margin-bottom:10px;">
+                Xác nhận xóa vĩnh viễn toàn bộ dữ liệu đã lưu trên thiết bị này?
+              </div>
+              <div class="row-actions">
+                <button class="danger-btn" data-reset-confirm="1" type="button">Xác nhận xóa</button>
+                <button class="secondary-btn" data-reset-step="0" type="button">Hủy bỏ</button>
+              </div>`
+          }
+        </div>
+      `;
+    }
+
+    function render() {
+      applyThemeAndAccent();
+      const root = document.getElementById("appRoot");
+      if (!root) return;
+
+      if (runtime.tab === "home") root.innerHTML = renderHome();
+      else if (runtime.tab === "quiz") root.innerHTML = renderQuiz();
+      else if (runtime.tab === "games") root.innerHTML = renderMiniGamesHub();
+      else if (runtime.tab === "mini") root.innerHTML = renderActiveMiniGame();
+      else if (runtime.tab === "leaderboard") root.innerHTML = renderLeaderboard();
+      else if (runtime.tab === "history") root.innerHTML = renderHistory();
+      else root.innerHTML = renderSettings();
+    }
+
+    document.addEventListener("click", (e) => {
+      const target = e.target.closest("button");
+      if (!target) return;
+
+      if (target.id === "btnOpenSettings") {
+        runtime.tab = "settings";
+        render();
+        return;
+      }
+
+      if (target.id === "btnSaveNickname") {
+        const input = document.getElementById("nicknameInput");
+        updateNicknameAndSync(input ? input.value : "");
+        return;
+      }
+
+      if (target.id === "btnSoundToggle" || target.dataset.toggleSound) {
+        state.settings.soundEnabled = !state.settings.soundEnabled;
+        saveState(state);
+        render();
+        showToast(state.settings.soundEnabled ? "Đã bật âm thanh" : "Đã tắt âm thanh");
+        return;
+      }
+
+      if (target.dataset.tab) {
+        const nextTab = target.dataset.tab;
+        runtime.tab = nextTab;
+        runtime.confirmResetStep = 0;
+        render();
+        if (nextTab === "leaderboard") {
+          fetchLeaderboard(runtime.leaderboard.gameId, runtime.leaderboard.scope);
+        }
+        return;
+      }
+
+      if (target.dataset.nav) {
+        runtime.tab = target.dataset.nav;
+        render();
+        return;
+      }
+
+      if (target.dataset.openLb) {
+        openLeaderboardForGame(target.dataset.openLb);
+        return;
+      }
+
+      if (target.dataset.lbGame) {
+        fetchLeaderboard(target.dataset.lbGame, runtime.leaderboard.scope);
+        render();
+        return;
+      }
+
+      if (target.dataset.lbScope) {
+        fetchLeaderboard(runtime.leaderboard.gameId, target.dataset.lbScope);
+        render();
+        return;
+      }
+
+      if (target.dataset.lbRefresh) {
+        fetchLeaderboard(runtime.leaderboard.gameId, runtime.leaderboard.scope);
+        return;
+      }
+
+      if (target.dataset.lbSync) {
+        flushPendingSyncQueue();
+        return;
+      }
+
+      if (target.dataset.setDiff) {
+        state.settings.difficulty = target.dataset.setDiff;
+        saveState(state);
+        render();
+        return;
+      }
+
+      if (target.dataset.startQuiz) {
+        startQuiz(target.dataset.startQuiz);
+        return;
+      }
+
+      if (target.dataset.pickOpt !== undefined && runtime.quizSession) {
+        const qs = runtime.quizSession;
+        const picked = Number(target.dataset.pickOpt);
+        const cur = qs.questions[qs.index];
+        qs.chosenIndex = picked;
+        if (picked === cur.answer) {
+          qs.correctCount += 1;
+          qs.score += DIFFICULTY_POINTS[qs.difficulty] || 15;
+          playTone("ok");
+        } else {
+          playTone("err");
+        }
+        render();
+        return;
+      }
+
+      if (target.dataset.nextQ && runtime.quizSession) {
+        const qs = runtime.quizSession;
+        if (qs.index + 1 >= qs.questions.length) {
+          qs.finished = true;
+          recordRun({
+            modeKey: "quiz",
+            title: `Quiz · ${qs.topic}`,
+            score: qs.score,
+            resultText: `Đúng ${qs.correctCount}/${qs.questions.length} câu`,
+            difficulty: qs.difficulty,
+            isQuiz: true,
+            correctCount: qs.correctCount,
+            totalCount: qs.questions.length
+          });
+        } else {
+          qs.index += 1;
+          qs.chosenIndex = null;
+        }
+        render();
+        return;
+      }
+
+      if (target.dataset.launchMini) {
+        startMiniGame(target.dataset.launchMini);
+        return;
+      }
+
+      if (target.dataset.miniStart && runtime.miniSession) {
+        runtime.miniSession.phase = "play";
+        render();
+        return;
+      }
+
+      if (target.dataset.memId !== undefined && runtime.miniSession?.id === "memory") {
+        const m = runtime.miniSession;
+        const card = m.deck.find((c) => c.id === Number(target.dataset.memId));
+        if (!card || card.open || card.matched) return;
+
+        card.open = true;
+        if (m.firstPick === null) {
+          m.firstPick = card.id;
+          render();
+          return;
+        }
+
+        const prev = m.deck.find((c) => c.id === m.firstPick);
+        m.firstPick = null;
+        m.moves += 1;
+
+        if (prev && prev.sym === card.sym) {
+          prev.matched = true;
+          card.matched = true;
+          m.score += 25;
+          playTone("ok");
+          if (m.deck.every((c) => c.matched)) {
+            m.resultText = `Ghép đủ 6 cặp sau ${m.moves} lượt`;
+            finishMiniGame(m);
+          }
+          render();
+        } else {
+          playTone("err");
+          render();
+          setTimeout(() => {
+            if (prev) prev.open = false;
+            card.open = false;
+            if (runtime.miniSession === m && !m.finished) render();
+          }, 550);
+        }
+        return;
+      }
+
+      if (target.dataset.letterId !== undefined && runtime.miniSession?.id === "word") {
+        const m = runtime.miniSession;
+        const l = m.letters.find((item) => item.id === Number(target.dataset.letterId));
+        if (!l || l.used) return;
+        l.used = true;
+        m.picked.push(l);
+        render();
+        return;
+      }
+
+      if (target.dataset.wordClear && runtime.miniSession?.id === "word") {
+        const m = runtime.miniSession;
+        m.letters.forEach((item) => (item.used = false));
+        m.picked = [];
+        render();
+        return;
+      }
+
+      if (target.dataset.wordCheck && runtime.miniSession?.id === "word") {
+        const m = runtime.miniSession;
+        const guess = m.picked.map((p) => p.ch).join("");
+        if (guess === m.targetWord) {
+          m.score = 80;
+          m.resultText = `Ghép đúng từ "${m.targetWord}"`;
+          finishMiniGame(m);
+        } else {
+          playTone("err");
+          showToast("Chưa đúng từ gợi ý, hãy thử lại!");
+          m.letters.forEach((item) => (item.used = false));
+          m.picked = [];
+        }
+        render();
+        return;
+      }
+
+      if (target.dataset.spotId && runtime.miniSession?.id === "spot") {
+        const m = runtime.miniSession;
+        const spot = m.spots.find((s) => s.id === target.dataset.spotId);
+        if (!spot || spot.found) return;
+        spot.found = true;
+        m.score += 30;
+        playTone("ok");
+        if (m.spots.every((s) => s.found)) {
+          m.resultText = "Tìm đủ 3/3 điểm khác biệt";
+          finishMiniGame(m);
+        }
+        render();
+        return;
+      }
+
+      if (target.dataset.puzzleOpt !== undefined && runtime.miniSession?.id === "puzzle") {
+        const m = runtime.miniSession;
+        const cur = m.items[m.index];
+        const picked = Number(target.dataset.puzzleOpt);
+        if (picked === cur.ans) {
+          m.score += 45;
+          playTone("ok");
+          m.feedback = `Đúng! ${cur.explain}`;
+        } else {
+          playTone("err");
+          m.feedback = `Chưa đúng. ${cur.explain}`;
+        }
+        render();
+        setTimeout(() => {
+          if (runtime.miniSession !== m || m.finished) return;
+          m.feedback = "";
+          if (m.index + 1 < m.items.length) {
+            m.index += 1;
+            render();
+          } else {
+            m.resultText = `Hoàn thành ${m.items.length} câu đố logic`;
+            finishMiniGame(m);
+            render();
+          }
+        }, 900);
+        return;
+      }
+
+      if (target.dataset.histFilter) {
+        runtime.historyFilter = target.dataset.histFilter;
+        render();
+        return;
+      }
+
+      if (target.dataset.setTheme) {
+        state.settings.themeMode = target.dataset.setTheme;
+        saveState(state);
+        render();
+        return;
+      }
+
+      if (target.dataset.setAccent) {
+        state.settings.accentColor = target.dataset.setAccent;
+        saveState(state);
+        render();
+        return;
+      }
+
+      if (target.dataset.resetStep !== undefined) {
+        runtime.confirmResetStep = Number(target.dataset.resetStep);
+        render();
+        return;
+      }
+
+      if (target.dataset.resetConfirm) {
+        const keepSettings = { ...state.settings };
+        const keepPlayer = { ...state.player };
+        state = createDefaultState();
+        state.settings = keepSettings;
+        state.player = keepPlayer;
+        runtime.confirmResetStep = 0;
+        saveState(state);
+        showToast("Đã xóa toàn bộ dữ liệu thành tích & lịch sử");
+        render();
+      }
+    });
+
+    window.addEventListener("online", () => {
+      if (state.pendingSyncQueue.length > 0 && isSupabaseConfigured()) {
+        flushPendingSyncQueue();
+      } else if (runtime.tab === "leaderboard") {
+        fetchLeaderboard(runtime.leaderboard.gameId, runtime.leaderboard.scope);
+      }
+    });
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      const onSystemChange = () => {
+        if (state.settings.themeMode === "system") {
+          render();
+        }
+      };
+      if (typeof mq.addEventListener === "function") {
+        mq.addEventListener("change", onSystemChange);
+      } else if (typeof mq.addListener === "function") {
+        mq.addListener(onSystemChange);
+      }
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
